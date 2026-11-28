@@ -1,0 +1,447 @@
+Quorum API Usage Guide
+
+This guide explains how to use the Quorum API inside a C# project
+to interact with Roblox.
+
+Prerequisites:
+
+* A Visual Studio project (WinForms / WPF / Console, etc.) built for x64.
+* QuorumAPI.dll.
+* Administrator privileges at runtime (UAC manifest).
+
+
+1. Prepare the Project and Files:
+
+    * Switch to x64 Build:
+        In Visual Studio: "Build" -> "Configuration Manager".
+        Under "Active solution platform", select "x64".
+        If it is not available, click "New..." and choose "x64".
+
+    * Extract Files:
+        From the Quorum archive extract QuorumAPI.dll and the entire
+        bin folder.
+
+    * Place Files:
+        Move both QuorumAPI.dll and the bin folder into the output
+        directory of your project:
+            [Your Project Folder]\bin\x64\Debug
+            [Your Project Folder]\bin\x64\Release
+
+2. Add Reference:
+
+    * Right-click "References" in Solution Explorer -> "Add Reference".
+    * Browse to QuorumAPI.dll, select it, click "Add".
+    * Make sure "Copy Local" is True so the DLL lands in your output.
+
+
+3. Include Namespace:
+
+    Add to the top of your C# files:
+
+        using QuorumAPI;
+
+
+4. Initialize the Module:
+
+    In your form class (usually Form1.cs):
+
+        private QuorumModule quorum;
+
+        public Form1()
+        {
+            InitializeComponent();
+            quorum = new QuorumModule();
+        }
+
+    Only one QuorumModule instance is needed. Reuse it for every API
+    call.
+
+
+5. Add a Manifest File:
+
+    * Right-click your project -> Add -> New Item -> Application
+      Manifest File.
+    * In app.manifest, find <requestedExecutionLevel> and replace it
+      with:
+
+        <requestedExecutionLevel level="requireAdministrator" uiAccess="false" />
+
+    Administrator is required for Attach / Execute to work against
+    Roblox.
+
+
+6. API Functions:
+
+    ------ AutoUpdate / AutoUpdate Logs ------
+
+    * UseAutoUpdate:
+        QuorumAPI.QuorumModule.UseAutoUpdate = true;   // Default
+        QuorumAPI.QuorumModule.UseAutoUpdate = false;  // Disable AutoUpdate
+
+        Enables or disables automatic updates for the files in the bin folder.
+        Enabled by default.
+
+    * AutoUpdate Console:
+        QuorumAPI.QuorumModule.AutoUpdateLogs = false/true;
+
+        Enables or disables console logs with auto-update progress.
+
+    ------ Attach / Detach ------
+
+    * AttachAPI:
+        quorum.AttachAPI(); // Attaches to every running Roblox client, injector console window is visible.
+        quorum.AttachAPI(pid); // Attaches to a single Roblox client by PID, injector console window is visible.
+        quorum.AttachAPI(true); // Attaches to every running Roblox client, injector console window is hidden.
+        quorum.AttachAPI(pid, true); // Attaches to a single Roblox client by PID, injector console window is hidden.
+
+        The pid argument targets a specific client. The bool argument
+        is noCmd — true hides the injector console, false shows it.
+
+    * Detach:
+        quorum.Detach(); // Detaches from every currently attached client.
+        quorum.Detach(pid); // Detaches from a single client by PID.
+
+    * Is Attached:
+        quorum.IsAttached(); // True if at least one client is attached.
+        quorum.IsAttached(pid); // True if the given PID is attached.
+
+    * Get Clients:
+        quorum.GetClients(); // PIDs of every client currently attached.
+
+    ------ Execute ------
+
+    * Execute Script:
+        quorum.ExecuteScript(script); // Sends the script to every attached client.
+        quorum.ExecuteScript(script, pid); // Sends the script to a single client by PID.
+
+    * Execute from file:
+        quorum.ExecuteFile(path); // Reads the file and sends it to every attached client.
+        quorum.ExecuteFile(path, pid); // Reads the file and sends it to a single client by PID.
+
+    ------ Roblox / Client Helpers ------
+
+    * Is Roblox open:
+        QuorumModule.IsRobloxOpen(); // Static — true if any Roblox client is running.
+        quorum.IsRobloxRunning; // Property — same check.
+
+    * Is Listening (attached to something):
+        quorum.IsListening; // True if the module is currently attached to at least one client.
+
+    * Bin directory:
+        quorum.BinDirectory; // Path of the bin folder next to QuorumAPI.dll.
+
+    * Kill Roblox:
+        quorum.KillRoblox(); // Kills every running Roblox client.
+
+    * Kill Roblox and Wait:
+        quorum.KillRobloxAndWait(10000); // Kills all clients and waits up to the timeout (ms) for shutdown.
+
+    * Auto Attach:
+        quorum.SetAutoAttach(true); // Enables AutoAttach: new Roblox clients are attached automatically.
+        quorum.SetAutoAttach(false); // Disables AutoAttach.
+
+    ------ Module State ------
+
+    * QuorumStatus:
+        quorum.QuorumStatus; // Current module state. See section 7 for all values.
+
+    * MsgBoxLogs:
+        quorum.MsgBoxLogs = true; // default — important errors are also shown in a Windows MessageBox.
+        quorum.MsgBoxLogs = false; // Errors only go through the logger, no popup.
+
+    // ======= PREMIUM ONLY =======
+
+    * Set Info (executor identity):
+        quorum.SetInfo(name, version, userAgent, fingerprint);
+
+        Changes the name, version, user-agent and fingerprint reported
+        to scripts and to the Roblox client. Any argument can be null
+        to leave it at its default.
+
+        Typical call:
+        quorum.SetInfo("Quorum", "v1.0.0", "Quorum/v1.0.0", "Quorum-Fingerprint");
+
+    * Set Attach Notification:
+        quorum.SetAttachNotification("Executor", "Attached!"); // Sets the toast shown when a client is attached.
+        quorum.SetAttachNotification(null, null); // Disables the notification entirely.
+
+    * Set Workspace:
+        quorum.SetWorkspace(path); // Working directory used for scripts, logs and temp files.
+
+    * Set Autoexecute:
+        quorum.SetAutoexecute(path); // Folder the module watches for scripts to auto-run on attach and on every teleport.
+
+
+    ------ Logger / Output ------
+
+    The logger is a single global object:
+        QuorumModule.Logger
+
+    It is created by calling:
+
+        QuorumModule.UseOutput(true);
+
+    Calling UseOutput(true) a second time is a no-op. Calling
+    UseOutput(false) disables logging without destroying the instance.
+
+    The logger has three sources of logs:
+
+        * Roblox  — messages printed inside the Roblox client
+                    (print / warn / error / game log lines)
+        * System  — messages emitted by the module itself
+                    (attached, executed, attach failed, etc.)
+        * All     — everything from both sources
+
+    Every log line carries one of six levels:
+        Info, Success, Warning, Error, System, Log
+
+    The Info level (default blue in the example) is used for plain
+    script output — for example print("hello") coming from Roblox
+    ends up as an Info line.
+
+    * Enable output:
+        QuorumModule.UseOutput(true); // Creates the Logger and enables logging.
+
+    * Disable output:
+        QuorumModule.UseOutput(false); // Disables logging without destroying the Logger.
+
+    * Hook a sink:
+        QuorumModule.Logger.OnLog += Logger_OnLog;
+
+        private void Logger_OnLog(string message, Color color)
+        {
+            if (LogsTextBox.InvokeRequired)
+                LogsTextBox.Invoke(new Action(() => AppendLog(message, color)));
+            else
+                AppendLog(message, color);
+        }
+
+        This callback fires for every log line that passes the source
+        filter. It is safe to update UI from it — use Invoke when the
+        UI is on a different thread.
+
+    * AppendLog helper:
+        private void AppendLog(string message, Color color)
+        {
+            LogsTextBox.SelectionStart = LogsTextBox.TextLength;
+            LogsTextBox.SelectionLength = 0;
+            LogsTextBox.SelectionColor = color;
+            LogsTextBox.AppendText(message + Environment.NewLine);
+            LogsTextBox.SelectionColor = LogsTextBox.ForeColor;
+        }
+
+        Colors the message with the given color and appends it to a
+        RichTextBox. Replace with WebView2 / Monaco / console output
+        if you do not use RichTextBox.
+
+    * SetTheme (colors per level):
+        QuorumModule.Logger.SetTheme(new COP.LogTheme
+        {
+            Info = Color.White,
+            Success = Color.LimeGreen,
+            Warning = Color.Orange,
+            Error = Color.Red,
+            System = Color.Gray,
+            Log = Color.DodgerBlue,
+        });
+
+        Suggested meaning:
+            Info     — plain script output (print, etc.)
+            Success  — operation completed (attached, executed)
+            Warning  — non-fatal issue
+            Error    — error (attach failed, script error)
+            System   — module-level messages
+            Log      — internal debug / diagnostic lines
+
+    * SetFormat (tags per level):
+        QuorumModule.Logger.SetFormat(new COP.LogFormat
+        {
+            InfoTag = "[INFO]",
+            SuccessTag = "[SUCCESS]",
+            WarningTag = "[WARNING]",
+            ErrorTag = "[ERROR]",
+            SystemTag = "[SYSTEM]",
+            LogTag = "[Log]",
+        });
+
+        Every message is prefixed with the tag matching its level.
+        Example:
+            [SUCCESS] Attached to PID 12345
+
+    * SetLogSource (which sources to receive):
+        QuorumModule.Logger.SetLogSource(COP.LogSource.All); // Roblox + System.
+
+        Options:
+            COP.LogSource.Roblox   — only Roblox client messages
+            COP.LogSource.System   — only module messages
+            COP.LogSource.All      — both (default)
+
+        Use Roblox if you want only what the game prints.
+        Use System if you want only module status (attached, executed,
+        errors, etc.). Use All to see everything.
+
+    * StartRobloxLogWatcher:
+        QuorumModule.Logger.StartRobloxLogWatcher(1000); // Starts the watcher. Interval is in milliseconds.
+
+        Forwards new lines written by Roblox to the logger. Call it once.
+
+
+7. Quorum States:
+
+    Returned by AttachAPI, ExecuteScript, and reflected in QuorumStatus:
+
+        Attaching       attach operation in progress
+        Attached        at least one client is attached
+        NotAttached     no client is attached
+        NoProcessFound  Roblox is not running
+        TamperDetected  the module refused to start
+        Error           unexpected failure
+        Executed        returned by ExecuteScript on success
+
+
+8. Basic Usage Example:
+
+        using System;
+        using System.Drawing;
+        using System.IO;
+        using System.Windows.Forms;
+        using QuorumAPI;
+
+        public partial class Form1 : Form
+        {
+            private QuorumModule quorum;
+
+            public Form1()
+            {
+                InitializeComponent();
+                // ----- AutoUpdate configuration -----
+            	QuorumAPI.QuorumModule.AutoUpdateLogs = true;
+            	QuorumAPI.QuorumModule.UseAutoUpdate = true;
+                // ---------------------------------
+
+                quorum = new QuorumModule();
+
+                // ----- Premium configuration -----
+                quorum.SetInfo("Quorum", "v1.0.0", "Quorum/v1.0.0", "Quorum-Fingerprint");
+                quorum.SetAttachNotification("Quorum Executor", "Successfully Attached!");
+                // ---------------------------------
+
+                quorum.SetWorkspace(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Workspace"));
+                quorum.SetAutoexecute(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "autoexec"));
+
+                // ----- Output initialization -----
+                QuorumModule.UseOutput(true);
+                QuorumModule.Logger.OnLog += Logger_OnLog;
+
+                QuorumModule.Logger.SetTheme(new COP.LogTheme
+                {
+                    Info = Color.White,
+                    Success = Color.LimeGreen,
+                    Warning = Color.Orange,
+                    Error = Color.Red,
+                    System = Color.Gray,
+                    Log = Color.DodgerBlue,
+                });
+
+                QuorumModule.Logger.SetFormat(new COP.LogFormat
+                {
+                    InfoTag = "[INFO]",
+                    SuccessTag = "[SUCCESS]",
+                    WarningTag = "[WARNING]",
+                    ErrorTag = "[ERROR]",
+                    SystemTag = "[SYSTEM]",
+                    LogTag = "[Log]",
+                });
+
+                QuorumModule.Logger.SetLogSource(COP.LogSource.All);
+                QuorumModule.Logger.StartRobloxLogWatcher(1000);
+                // ---------------------------------
+            }
+
+            // ----- Output helpers -----
+            private void Logger_OnLog(string message, Color color)
+            {
+                if (LogsTextBox.InvokeRequired)
+                    LogsTextBox.Invoke(new Action(() => AppendLog(message, color)));
+                else
+                    AppendLog(message, color);
+            }
+
+            private void AppendLog(string message, Color color)
+            {
+                LogsTextBox.SelectionStart = LogsTextBox.TextLength;
+                LogsTextBox.SelectionLength = 0;
+                LogsTextBox.SelectionColor = color;
+                LogsTextBox.AppendText(message + Environment.NewLine);
+                LogsTextBox.SelectionColor = LogsTextBox.ForeColor;
+            }
+            // -------------------------
+
+            private void InjectButton_Click(object sender, EventArgs e)
+            {
+                quorum.AttachAPI(true); // Attach to all clients, hide the injector console
+            }
+
+            private void ExecuteButton_Click(object sender, EventArgs e)
+            {
+                quorum.ExecuteScript(richTextBox1.Text); // Send to every attached client
+            }
+
+            private void KillButton_Click(object sender, EventArgs e)
+            {
+                quorum.KillRoblox();
+            }
+
+            private void AutoAttachCheck_CheckedChanged(object sender, EventArgs e)
+            {
+                quorum.SetAutoAttach(AutoAttachCheck.Checked);
+            }
+
+            private void CheckStateButton_Click(object sender, EventArgs e)
+            {
+                MessageBox.Show(quorum.IsAttached() ? "Attached" : "Not attached");
+            }
+        }
+
+
+9. Notes:
+
+    * Always check the QuorumStates value returned by AttachAPI /
+      ExecuteScript. Do not assume success. NoProcessFound and Error
+      are both normal failure states.
+
+    * AttachAPI() and ExecuteScript() work in bulk. If several Roblox
+      processes are running, every one of them is targeted. Use the
+      PID overloads to restrict to a single client.
+
+    * MsgBoxLogs (default true) controls whether critical errors
+      additionally pop a Windows MessageBox. Disable it if you want
+      the module to stay silent outside the logger.
+
+    * UseOutput(true) must be called once before Logger can do
+      anything. Without it, Logger.Enabled is false and the watcher
+      will not run.
+
+
+10. Errors & Solutions:
+
+    * DLL not found / module does not work at all:
+        - Make sure QuorumAPI.dll and the entire bin folder are next
+          to your .exe.
+        - Make sure your antivirus is disabled and is not deleting
+          Quorum-Module.dll or Quorum-Loader.exe from the bin folder.
+        - Run the application as Administrator (manifest).
+
+    * AttachAPI returns NoProcessFound:
+        Roblox is not running. Open a client and try again.
+
+    * AttachAPI returns Error:
+        - Run the application as Administrator (manifest).
+        - Check that the bin/ folder (loader + module files) is next
+          to QuorumAPI.dll.
+        - If MsgBoxLogs is enabled, a MessageBox shows the exact
+          reason.
+
+    * BadImageFormatException:
+        The project is built for AnyCPU or x86. Switch to x64 — the
+        DLL is 64-bit only.
